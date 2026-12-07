@@ -102,6 +102,7 @@
                 "group": "Wan and Gemini Omni",
                 "pages": [
                   "api-reference/models/wan",
+                  "api-reference/models/happywan",
                   "api-reference/models/gemini-omni"
                 ]
               },
@@ -195,6 +196,7 @@
                 "group": "万相 Wan 与 Gemini Omni",
                 "pages": [
                   "cn/api-reference/models/wan",
+                  "cn/api-reference/models/happywan",
                   "cn/api-reference/models/gemini-omni"
                 ]
               },
