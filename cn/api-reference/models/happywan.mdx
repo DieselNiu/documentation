@@ -4,13 +4,16 @@ api: "POST https://api.maxapi.io/api/v1/task/submit"
 description: "HappyWan 的接口字段：最长 45 秒带声音的视频、首尾帧、最多 50 张参考图和计费"
 ---
 
-使用 [API 密钥](/cn/api-reference/authentication)向 `POST https://api.maxapi.io/api/v1/task/submit` 发送 JSON 请求。顶层 `model` 填 `happywan`，生成参数放在 `input` 对象内。如需接收 [Webhook](/cn/api-reference/webhook)，可在顶层传字符串字段 `callBackUrl`。
+使用 [API 密钥](/cn/api-reference/authentication)向 `POST https://api.maxapi.io/api/v1/task/submit` 发送 JSON 请求。顶层 `model` 填 `happywan` 或 `happywan-prime`，生成参数放在 `input` 对象内。如需接收 [Webhook](/cn/api-reference/webhook)，可在顶层传字符串字段 `callBackUrl`。
 
 ## 模型
 
 | 模型 ID | `input.mode` 可选值 | `input.duration`（秒） | `input.resolution` |
 | --- | --- | --- | --- |
 | `happywan` | `text-to-video`、`image-to-video`、`first-last-frame`、`reference-to-video` | 2–45 的整数 | `480p`、`720p`、`1080p` |
+| `happywan-prime` | 同 `happywan` | 2–45 的整数 | `480p`、`720p`、`1080p` |
+
+`happywan-prime` 是优速版：参数和 `happywan` 相同，任务完成更快，价格更高。
 
 HappyWan 的请求格式和 [Wan 3.0](/cn/api-reference/models/wan) 相同，有三处不同：时长最长 45 秒，参考生视频最多 50 张图，没有 `seed` 字段。
 
@@ -141,5 +144,6 @@ curl "https://api.maxapi.io/api/v1/task/${TASK_ID}" \
 | 模型 ID | 时长（秒） | 480p | 720p | 1080p |
 | --- | --- | --- | --- | --- |
 | `happywan` | 2–45 | $0.055 | $0.11 | $0.22 |
+| `happywan-prime` | 2–45 | $0.0748 | $0.154 | $0.308 |
 
 总费用按输出时长计算，并向上取整到整数积分。1 积分为 $0.01。例如，5 秒 720p 视频扣 55 积分，45 秒 1080p 视频扣 990 积分。

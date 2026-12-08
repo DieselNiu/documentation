@@ -4,13 +4,16 @@ api: "POST https://api.maxapi.io/api/v1/task/submit"
 description: "HappyWan API model: clips up to 45 seconds with audio, first and last frames, up to 50 reference images, and pricing"
 ---
 
-Send a JSON body to `POST https://api.maxapi.io/api/v1/task/submit` with an [API key](/api-reference/authentication). Set `model` to `happywan` and put generation settings in the `input` object. To receive a [webhook](/api-reference/webhook), optionally add a top-level `callBackUrl` string.
+Send a JSON body to `POST https://api.maxapi.io/api/v1/task/submit` with an [API key](/api-reference/authentication). Set `model` to `happywan` or `happywan-prime` and put generation settings in the `input` object. To receive a [webhook](/api-reference/webhook), optionally add a top-level `callBackUrl` string.
 
 ## Model
 
 | Model ID | `input.mode` values | `input.duration` (seconds) | `input.resolution` |
 | --- | --- | --- | --- |
 | `happywan` | `text-to-video`, `image-to-video`, `first-last-frame`, `reference-to-video` | 2–45, integer | `480p`, `720p`, `1080p` |
+| `happywan-prime` | Same as `happywan` | 2–45, integer | `480p`, `720p`, `1080p` |
+
+`happywan-prime` is the faster tier: it takes the same parameters as `happywan` and finishes tasks sooner, at a higher price.
 
 HappyWan takes the same request shape as [Wan 3.0](/api-reference/models/wan), with three differences: clips run up to 45 seconds, reference mode takes up to 50 images, and there is no `seed` field.
 
@@ -141,5 +144,6 @@ curl "https://api.maxapi.io/api/v1/task/${TASK_ID}" \
 | Model ID | Duration (seconds) | 480p | 720p | 1080p |
 | --- | --- | --- | --- | --- |
 | `happywan` | 2–45 | $0.055 | $0.11 | $0.22 |
+| `happywan-prime` | 2–45 | $0.0748 | $0.154 | $0.308 |
 
 Multiply the rate by the output duration and round the total up to a whole credit. One credit is $0.01. For example, a five-second 720p clip costs 55 credits and a 45-second 1080p clip costs 990 credits.
