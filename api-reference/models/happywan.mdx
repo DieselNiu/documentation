@@ -1,7 +1,7 @@
 ---
 title: "HappyWan Video"
 api: "POST https://api.maxapi.io/api/v1/task/submit"
-description: "HappyWan API model: clips up to 45 seconds with audio, first and last frames, up to 50 reference images, and pricing"
+description: "HappyWan API model: clips up to 45 seconds with audio, first and last frames, image, video and audio references, video editing and extension, and pricing"
 ---
 
 Send a JSON body to `POST https://api.maxapi.io/api/v1/task/submit` with an [API key](/api-reference/authentication). Set `model` to `happywan` or `happywan-prime` and put generation settings in the `input` object. To receive a [webhook](/api-reference/webhook), optionally add a top-level `callBackUrl` string.
@@ -10,39 +10,58 @@ Send a JSON body to `POST https://api.maxapi.io/api/v1/task/submit` with an [API
 
 | Model ID | `input.mode` values | `input.duration` (seconds) | `input.resolution` |
 | --- | --- | --- | --- |
-| `happywan` | `text-to-video`, `image-to-video`, `first-last-frame`, `reference-to-video` | 2–45, integer | `480p`, `720p`, `1080p` |
+| `happywan` | `text-to-video`, `image-to-video`, `last-frame`, `first-last-frame`, `reference-to-video`, `video-edit`, `video-extend` | 2–45, integer | `480p`, `720p`, `1080p` |
 | `happywan-prime` | Same as `happywan` | 2–45, integer | `480p`, `720p`, `1080p` |
 
 `happywan-prime` is the faster tier: it takes the same parameters as `happywan` and finishes tasks sooner, at a higher price.
 
-HappyWan takes the same request shape as [Wan 3.0](/api-reference/models/wan), with three differences: clips run up to 45 seconds, reference mode takes up to 50 images, and there is no `seed` field.
+HappyWan follows the request shape of [Wan 3.0](/api-reference/models/wan) and goes further: clips run up to 45 seconds, references can be images, videos and audio, and it can edit or extend an existing video. There is no `seed` field.
 
 ## Request fields
 
 | Field | Type | Required or default |
 | --- | --- | --- |
-| `input.prompt` | string | Required, non-empty. Describe the action, camera motion and scene. |
+| `input.prompt` | string | Required, non-empty, up to 25,000 characters. Describe the action, camera motion and scene. |
 | `input.mode` | string | Optional. See [modes and media](#modes-and-media). |
-| `input.imageUrls` | string[] | Required for image, first/last frame and reference modes. The image count and order depend on the mode. |
-| `input.duration` | integer | Defaults to `5` seconds. Any whole number from 2 to 45. |
+| `input.imageUrls` | string[] | Up to 50 images. The count and order depend on the mode. |
+| `input.videoUrls` | string[] | Up to 10 videos, for `reference-to-video`, `video-edit` and `video-extend`. |
+| `input.audioUrls` | string[] | Up to 10 audio files, for the same three modes. |
+| `input.duration` | integer | Defaults to `5` seconds. Any whole number from 2 to 45. Not accepted in `video-edit`. |
 | `input.resolution` | string | Defaults to `720p`. |
-| `input.ratio` | string | Defaults to `adaptive`. Also accepts `16:9`, `9:16`, `4:3`, `3:4` and `1:1`. |
+| `input.ratio` | string | Defaults to `adaptive`. Also accepts `21:9`, `16:9`, `9:16`, `4:3`, `3:4` and `1:1`. `video-edit` and `video-extend` keep the input video's ratio, so omit it there. |
 | `input.audio` | boolean | Defaults to `true`. Set `false` for silent output. The price is the same either way. |
+| `input.returnLastFrame` | boolean | Defaults to `false`. Set `true` to also get the last frame of the video as a JPEG, for example to start the next clip from it. |
+| `input.outputFormat` | string | Defaults to `mp4`. Also accepts `mov`. |
 
-Requests with fields outside this table are rejected, including `seed`, `negativePrompt`, `promptExtend`, `videoUrls` and `audioUrls`.
+Requests with fields outside this table are rejected, including `seed`, `negativePrompt` and `promptExtend`.
 
 ## Modes and media
 
-Pass images as a JSON array of direct, publicly fetchable HTTP(S) file URLs. Use an array even for a single file, for example `"imageUrls": ["https://cdn.example.com/start.jpg"]`. Replace the example URLs with your own. Signed URLs must remain readable for the duration of the task without extra headers or cookies.
+Pass media as JSON arrays of direct, publicly fetchable HTTP(S) file URLs. Use an array even for a single file, for example `"imageUrls": ["https://cdn.example.com/start.jpg"]`. Replace the example URLs with your own. Signed URLs must remain readable for the duration of the task without extra headers or cookies.
 
-| Mode | How to pass `input.imageUrls` |
+| Mode | Media |
 | --- | --- |
-| `text-to-video` | Omit the field. |
+| `text-to-video` | None. |
 | `image-to-video` | Exactly one image, used as the opening frame. |
-| `first-last-frame` | Exactly two images. `imageUrls[0]` is the opening frame and `imageUrls[1]` is the closing frame. Set `mode` explicitly. |
-| `reference-to-video` | 1–50 images to guide subjects or style. Refer to them in the prompt in array order. |
+| `last-frame` | Exactly one image, used as the closing frame. |
+| `first-last-frame` | Exactly two images. `imageUrls[0]` is the opening frame and `imageUrls[1]` is the closing frame. |
+| `reference-to-video` | At least one file across `imageUrls`, `videoUrls` and `audioUrls`. The model takes subjects, motion, style or sound from them. |
+| `video-edit` | At least one video in `videoUrls`, which the prompt edits: restyle it, or add, remove or replace elements. Images and audio may be added as references. The output is as long as the input video. |
+| `video-extend` | At least one video in `videoUrls`, which the prompt continues forward or backward. `duration` is the length to add. Images and audio may be added as references. |
 
-Without `mode`, zero images select text-to-video and one image selects image-to-video. **Two or more images select reference mode**, so set `mode` to `first-last-frame` when you need fixed frames.
+Frame modes (`image-to-video`, `last-frame`, `first-last-frame`) cannot be combined with videos or audio.
+
+In prompts, refer to files by type and position: `Image 1`, `Image 2`, `Video 1`, `Audio 1`. Each type is numbered on its own, in array order.
+
+Without `mode`, no media selects text-to-video and one image alone selects image-to-video. **Anything else selects `reference-to-video`**, so set `mode` explicitly for `last-frame`, `first-last-frame`, `video-edit` and `video-extend`.
+
+### File limits
+
+| Type | Formats | Limits |
+| --- | --- | --- |
+| Image | JPEG, PNG, BMP, WEBP, HEIC, HEIF, TIFF, GIF | Up to 30 MB each. |
+| Video | MP4, MOV | 2–45 seconds each and 45 seconds in total, up to 200 MB each, 24–60 fps. |
+| Audio | WAV, MP3 | 45 seconds in total, up to 15 MB each. |
 
 ## Request examples
 
@@ -116,6 +135,40 @@ curl --request POST 'https://api.maxapi.io/api/v1/task/submit' \
   }
 }'
 ```
+```bash Edit a video
+curl --request POST 'https://api.maxapi.io/api/v1/task/submit' \
+  --header "Authorization: Bearer ${MAXAPI_API_KEY}" \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "model": "happywan",
+  "input": {
+    "prompt": "Turn the whole scene in Video 1 into clay animation.",
+    "mode": "video-edit",
+    "videoUrls": [
+      "https://example.com/clip.mp4"
+    ],
+    "resolution": "720p"
+  }
+}'
+```
+
+```bash Extend a video
+curl --request POST 'https://api.maxapi.io/api/v1/task/submit' \
+  --header "Authorization: Bearer ${MAXAPI_API_KEY}" \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "model": "happywan",
+  "input": {
+    "prompt": "Continue Video 1: the boat drifts on toward the reeds as the sun sets.",
+    "mode": "video-extend",
+    "videoUrls": [
+      "https://example.com/clip.mp4"
+    ],
+    "duration": 5,
+    "returnLastFrame": true
+  }
+}'
+```
 </RequestExample>
 
 <ResponseExample>
@@ -134,6 +187,16 @@ curl --request POST 'https://api.maxapi.io/api/v1/task/submit' \
 
 Read `data.taskId` after submission, then [query the task](/api-reference/query-task) or use a webhook. When `data.status` reaches `SUCCESS`, read the video URL from `data.result.urls[0]`. Stop polling on `SUCCESS`, `FAILURE`, `TIMEOUT` or `CANCELLED`. Long clips take longer to finish, so allow several minutes for a 45-second video.
 
+With `returnLastFrame`, the last frame is in `data.result.lastFrameUrl`:
+
+```json
+{
+  "type": "video",
+  "urls": ["https://media.maxapi.io/.../video.mp4"],
+  "lastFrameUrl": "https://media.maxapi.io/.../last.jpg"
+}
+```
+
 ```bash
 curl "https://api.maxapi.io/api/v1/task/${TASK_ID}" \
   --header "Authorization: Bearer ${MAXAPI_API_KEY}"
@@ -146,4 +209,14 @@ curl "https://api.maxapi.io/api/v1/task/${TASK_ID}" \
 | `happywan` | 2–45 | $0.055 | $0.11 | $0.22 |
 | `happywan-prime` | 2–45 | $0.0748 | $0.154 | $0.308 |
 
-Multiply the rate by the output duration and round the total up to a whole credit. One credit is $0.01. For example, a five-second 720p clip costs 55 credits and a 45-second 1080p clip costs 990 credits.
+Multiply the rate by the billed seconds and round the total up to a whole credit. One credit is $0.01. For example, a five-second 720p clip costs 55 credits and a 45-second 1080p clip costs 990 credits.
+
+Billed seconds are the output duration, plus the length of every video in `videoUrls`:
+
+| Request | Billed seconds |
+| --- | --- |
+| No `videoUrls` | `duration` |
+| `reference-to-video` or `video-extend` with videos | `duration` + total length of the input videos |
+| `video-edit` | 2 × total length of the input videos |
+
+For example, extending a 10-second clip by 5 seconds at 720p bills 15 seconds: 165 credits. Images and audio files are free.
