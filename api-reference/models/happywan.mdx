@@ -1,0 +1,145 @@
+---
+title: "HappyWan Video"
+api: "POST https://api.maxapi.io/api/v1/task/submit"
+description: "HappyWan API model: clips up to 45 seconds with audio, first and last frames, up to 50 reference images, and pricing"
+---
+
+Send a JSON body to `POST https://api.maxapi.io/api/v1/task/submit` with an [API key](/api-reference/authentication). Set `model` to `happywan` and put generation settings in the `input` object. To receive a [webhook](/api-reference/webhook), optionally add a top-level `callBackUrl` string.
+
+## Model
+
+| Model ID | `input.mode` values | `input.duration` (seconds) | `input.resolution` |
+| --- | --- | --- | --- |
+| `happywan` | `text-to-video`, `image-to-video`, `first-last-frame`, `reference-to-video` | 2–45, integer | `480p`, `720p`, `1080p` |
+
+HappyWan takes the same request shape as [Wan 3.0](/api-reference/models/wan), with three differences: clips run up to 45 seconds, reference mode takes up to 50 images, and there is no `seed` field.
+
+## Request fields
+
+| Field | Type | Required or default |
+| --- | --- | --- |
+| `input.prompt` | string | Required, non-empty. Describe the action, camera motion and scene. |
+| `input.mode` | string | Optional. See [modes and media](#modes-and-media). |
+| `input.imageUrls` | string[] | Required for image, first/last frame and reference modes. The image count and order depend on the mode. |
+| `input.duration` | integer | Defaults to `5` seconds. Any whole number from 2 to 45. |
+| `input.resolution` | string | Defaults to `720p`. |
+| `input.ratio` | string | Defaults to `adaptive`. Also accepts `16:9`, `9:16`, `4:3`, `3:4` and `1:1`. |
+| `input.audio` | boolean | Defaults to `true`. Set `false` for silent output. The price is the same either way. |
+
+Requests with fields outside this table are rejected, including `seed`, `negativePrompt`, `promptExtend`, `videoUrls` and `audioUrls`.
+
+## Modes and media
+
+Pass images as a JSON array of direct, publicly fetchable HTTP(S) file URLs. Use an array even for a single file, for example `"imageUrls": ["https://cdn.example.com/start.jpg"]`. Replace the example URLs with your own. Signed URLs must remain readable for the duration of the task without extra headers or cookies.
+
+| Mode | How to pass `input.imageUrls` |
+| --- | --- |
+| `text-to-video` | Omit the field. |
+| `image-to-video` | Exactly one image, used as the opening frame. |
+| `first-last-frame` | Exactly two images. `imageUrls[0]` is the opening frame and `imageUrls[1]` is the closing frame. Set `mode` explicitly. |
+| `reference-to-video` | 1–50 images to guide subjects or style. Refer to them in the prompt in array order. |
+
+Without `mode`, zero images select text-to-video and one image selects image-to-video. **Two or more images select reference mode**, so set `mode` to `first-last-frame` when you need fixed frames.
+
+## Request examples
+
+<RequestExample>
+```bash Text to video
+curl --request POST 'https://api.maxapi.io/api/v1/task/submit' \
+  --header "Authorization: Bearer ${MAXAPI_API_KEY}" \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "model": "happywan",
+  "input": {
+    "prompt": "One continuous shot follows a cyclist through a night market, with crowd noise and sizzling food stalls.",
+    "mode": "text-to-video",
+    "duration": 30,
+    "resolution": "720p",
+    "ratio": "16:9"
+  }
+}'
+```
+
+```bash Image to video
+curl --request POST 'https://api.maxapi.io/api/v1/task/submit' \
+  --header "Authorization: Bearer ${MAXAPI_API_KEY}" \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "model": "happywan",
+  "input": {
+    "prompt": "The camera pushes in slowly as the woman turns and smiles.",
+    "mode": "image-to-video",
+    "imageUrls": [
+      "https://example.com/opening.jpg"
+    ],
+    "duration": 5
+  }
+}'
+```
+
+```bash First and last frames
+curl --request POST 'https://api.maxapi.io/api/v1/task/submit' \
+  --header "Authorization: Bearer ${MAXAPI_API_KEY}" \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "model": "happywan",
+  "input": {
+    "prompt": "A locked-off shot of a skyline transitioning from daylight to night.",
+    "mode": "first-last-frame",
+    "imageUrls": [
+      "https://example.com/day.jpg",
+      "https://example.com/night.jpg"
+    ],
+    "duration": 8
+  }
+}'
+```
+
+```bash Reference to video
+curl --request POST 'https://api.maxapi.io/api/v1/task/submit' \
+  --header "Authorization: Bearer ${MAXAPI_API_KEY}" \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "model": "happywan",
+  "input": {
+    "prompt": "The woman from Image 1 rides the bicycle from Image 2 through the studio in Image 3.",
+    "mode": "reference-to-video",
+    "imageUrls": [
+      "https://example.com/person.jpg",
+      "https://example.com/bicycle.jpg",
+      "https://example.com/studio.jpg"
+    ],
+    "duration": 10
+  }
+}'
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200 Task submitted
+{
+  "code": 0,
+  "msg": "ok",
+  "data": {
+    "taskId": "9db7d1ed-d1e5-4d11-9f3a-61f653b905ad"
+  }
+}
+```
+</ResponseExample>
+
+## Get the result
+
+Read `data.taskId` after submission, then [query the task](/api-reference/query-task) or use a webhook. When `data.status` reaches `SUCCESS`, read the video URL from `data.result.urls[0]`. Stop polling on `SUCCESS`, `FAILURE`, `TIMEOUT` or `CANCELLED`. Long clips take longer to finish, so allow several minutes for a 45-second video.
+
+```bash
+curl "https://api.maxapi.io/api/v1/task/${TASK_ID}" \
+  --header "Authorization: Bearer ${MAXAPI_API_KEY}"
+```
+
+## Pricing (USD per second)
+
+| Model ID | Duration (seconds) | 480p | 720p | 1080p |
+| --- | --- | --- | --- | --- |
+| `happywan` | 2–45 | $0.055 | $0.11 | $0.22 |
+
+Multiply the rate by the output duration and round the total up to a whole credit. One credit is $0.01. For example, a five-second 720p clip costs 55 credits and a 45-second 1080p clip costs 990 credits.
