@@ -1,45 +1,67 @@
 ---
 title: "HappyWan 视频"
 api: "POST https://api.maxapi.io/api/v1/task/submit"
-description: "HappyWan 的接口字段：最长 45 秒带声音的视频、首尾帧、最多 50 张参考图和计费"
+description: "HappyWan 的接口字段：最长 45 秒带声音的视频、首尾帧、图片/视频/音频参考、视频编辑和延长，以及计费"
 ---
 
-使用 [API 密钥](/cn/api-reference/authentication)向 `POST https://api.maxapi.io/api/v1/task/submit` 发送 JSON 请求。顶层 `model` 填 `happywan`，生成参数放在 `input` 对象内。如需接收 [Webhook](/cn/api-reference/webhook)，可在顶层传字符串字段 `callBackUrl`。
+使用 [API 密钥](/cn/api-reference/authentication)向 `POST https://api.maxapi.io/api/v1/task/submit` 发送 JSON 请求。顶层 `model` 填 `happywan` 或 `happywan-prime`，生成参数放在 `input` 对象内。如需接收 [Webhook](/cn/api-reference/webhook)，可在顶层传字符串字段 `callBackUrl`。
 
 ## 模型
 
 | 模型 ID | `input.mode` 可选值 | `input.duration`（秒） | `input.resolution` |
 | --- | --- | --- | --- |
-| `happywan` | `text-to-video`、`image-to-video`、`first-last-frame`、`reference-to-video` | 2–45 的整数 | `480p`、`720p`、`1080p` |
+| `happywan` | `text-to-video`、`image-to-video`、`last-frame`、`first-last-frame`、`reference-to-video`、`video-edit`、`video-extend` | 2–45 的整数 | `480p`、`720p`、`1080p` |
+| `happywan-prime` | 同 `happywan` | 2–45 的整数 | `480p`、`720p`、`1080p` |
 
-HappyWan 的请求格式和 [Wan 3.0](/cn/api-reference/models/wan) 相同，有三处不同：时长最长 45 秒，参考生视频最多 50 张图，没有 `seed` 字段。
+`happywan-prime` 是优速版：参数和 `happywan` 相同，任务完成更快，价格更高。
+
+HappyWan 沿用 [Wan 3.0](/cn/api-reference/models/wan) 的请求格式，能力更多：时长最长 45 秒，参考素材可以是图片、视频和音频，还能编辑或延长已有的视频。没有 `seed` 字段。
 
 ## 请求字段
 
 | 字段 | 类型 | 必填或默认值 |
 | --- | --- | --- |
-| `input.prompt` | string | 必填，非空。描述主体动作、运镜和场景。 |
+| `input.prompt` | string | 必填，非空，最多 25000 个字符。描述主体动作、运镜和场景。 |
 | `input.mode` | string | 可选。推断规则见下文「模式与素材」。 |
-| `input.imageUrls` | string[] | 图生视频、首尾帧、参考生视频必填。张数和顺序取决于模式。 |
-| `input.duration` | integer | 默认 `5` 秒。2 到 45 之间的任意整数。 |
+| `input.imageUrls` | string[] | 最多 50 张图。张数和顺序取决于模式。 |
+| `input.videoUrls` | string[] | 最多 10 个视频，用于 `reference-to-video`、`video-edit`、`video-extend`。 |
+| `input.audioUrls` | string[] | 最多 10 个音频，用于同样三种模式。 |
+| `input.duration` | integer | 默认 `5` 秒。2 到 45 之间的任意整数。`video-edit` 不接受这个字段。 |
 | `input.resolution` | string | 默认 `720p`。 |
-| `input.ratio` | string | 默认 `adaptive`，也支持 `16:9`、`9:16`、`4:3`、`3:4`、`1:1`。 |
+| `input.ratio` | string | 默认 `adaptive`，也支持 `21:9`、`16:9`、`9:16`、`4:3`、`3:4`、`1:1`。`video-edit` 和 `video-extend` 沿用输入视频的比例，不要传。 |
 | `input.audio` | boolean | 默认 `true`。传 `false` 输出静音，价格不变。 |
+| `input.returnLastFrame` | boolean | 默认 `false`。传 `true` 时额外返回视频最后一帧的 JPEG，比如用来接着生成下一段。 |
+| `input.outputFormat` | string | 默认 `mp4`，也支持 `mov`。 |
 
-表外的字段会被拒绝，包括 `seed`、`negativePrompt`、`promptExtend`、`videoUrls` 和 `audioUrls`。
+表外的字段会被拒绝，包括 `seed`、`negativePrompt` 和 `promptExtend`。
 
 ## 模式与素材
 
-图片字段是 JSON 字符串数组。即使只传一个文件，也写成数组，例如 `"imageUrls": ["https://cdn.example.com/start.jpg"]`。请用可直连文件的公网 HTTP(S) URL 替换示例地址。签名链接需要在任务执行期间有效，且可在无需额外请求头或 Cookie 的情况下读取。
+素材字段都是 JSON 字符串数组。即使只传一个文件，也写成数组，例如 `"imageUrls": ["https://cdn.example.com/start.jpg"]`。请用可直连文件的公网 HTTP(S) URL 替换示例地址。签名链接需要在任务执行期间有效，且可在无需额外请求头或 Cookie 的情况下读取。
 
-| 模式 | `input.imageUrls` 怎么传 |
+| 模式 | 素材 |
 | --- | --- |
-| `text-to-video` | 省略。 |
+| `text-to-video` | 不传。 |
 | `image-to-video` | 恰好一张图，作为首帧。 |
-| `first-last-frame` | 恰好两张图，`imageUrls[0]` 是首帧，`imageUrls[1]` 是尾帧。需要显式设置 `mode`。 |
-| `reference-to-video` | 传 1–50 张图，可参考主体或风格。在提示词里按数组顺序引用。 |
+| `last-frame` | 恰好一张图，作为尾帧。 |
+| `first-last-frame` | 恰好两张图，`imageUrls[0]` 是首帧，`imageUrls[1]` 是尾帧。 |
+| `reference-to-video` | `imageUrls`、`videoUrls`、`audioUrls` 里至少有一个文件。模型会参考其中的主体、动作、风格或声音。 |
+| `video-edit` | `videoUrls` 里至少一个视频，按提示词编辑它：换风格，或增加、删除、替换画面元素。可以再加图片和音频做参考。输出时长和输入视频相同。 |
+| `video-extend` | `videoUrls` 里至少一个视频，按提示词向后或向前续写。`duration` 是要增加的时长。可以再加图片和音频做参考。 |
 
-省略 `mode` 时，无图推断为文生视频，单图推断为图生视频。**两张及以上的图会进入参考生视频**，需要固定首尾帧时请把 `mode` 设为 `first-last-frame`。
+帧模式（`image-to-video`、`last-frame`、`first-last-frame`）不能和视频、音频一起传。
+
+提示词里按类型和顺序引用素材：`Image 1`、`Image 2`、`Video 1`、`Audio 1`。每种类型各自编号，顺序就是数组顺序。
+
+省略 `mode` 时，不传素材推断为文生视频，只传一张图推断为图生视频。**其他情况都会进入 `reference-to-video`**，所以 `last-frame`、`first-last-frame`、`video-edit`、`video-extend` 需要显式设置 `mode`。
+
+### 文件限制
+
+| 类型 | 格式 | 限制 |
+| --- | --- | --- |
+| 图片 | JPEG、PNG、BMP、WEBP、HEIC、HEIF、TIFF、GIF | 单张不超过 30 MB。 |
+| 视频 | MP4、MOV | 单个 2–45 秒，合计不超过 45 秒，单个不超过 200 MB，帧率 24–60 fps。 |
+| 音频 | WAV、MP3 | 合计不超过 45 秒，单个不超过 15 MB。 |
 
 ## 请求示例
 
@@ -113,6 +135,40 @@ curl --request POST 'https://api.maxapi.io/api/v1/task/submit' \
   }
 }'
 ```
+```bash 编辑视频
+curl --request POST 'https://api.maxapi.io/api/v1/task/submit' \
+  --header "Authorization: Bearer ${MAXAPI_API_KEY}" \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "model": "happywan",
+  "input": {
+    "prompt": "把 Video 1 的整个画面改成黏土动画风格。",
+    "mode": "video-edit",
+    "videoUrls": [
+      "https://example.com/clip.mp4"
+    ],
+    "resolution": "720p"
+  }
+}'
+```
+
+```bash 延长视频
+curl --request POST 'https://api.maxapi.io/api/v1/task/submit' \
+  --header "Authorization: Bearer ${MAXAPI_API_KEY}" \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "model": "happywan",
+  "input": {
+    "prompt": "续写 Video 1：小船在夕阳下继续漂向芦苇丛。",
+    "mode": "video-extend",
+    "videoUrls": [
+      "https://example.com/clip.mp4"
+    ],
+    "duration": 5,
+    "returnLastFrame": true
+  }
+}'
+```
 </RequestExample>
 
 <ResponseExample>
@@ -131,6 +187,16 @@ curl --request POST 'https://api.maxapi.io/api/v1/task/submit' \
 
 提交成功后读取 `data.taskId`，然后[查询任务](/cn/api-reference/query-task)或接收 Webhook。等到 `data.status` 为 `SUCCESS`，从 `data.result.urls[0]` 读取视频地址。遇到 `SUCCESS`、`FAILURE`、`TIMEOUT` 或 `CANCELLED` 时停止轮询。视频越长生成越久，45 秒的视频请预留几分钟。
 
+传了 `returnLastFrame` 时，最后一帧在 `data.result.lastFrameUrl`：
+
+```json
+{
+  "type": "video",
+  "urls": ["https://media.maxapi.io/.../video.mp4"],
+  "lastFrameUrl": "https://media.maxapi.io/.../last.jpg"
+}
+```
+
 ```bash
 curl "https://api.maxapi.io/api/v1/task/${TASK_ID}" \
   --header "Authorization: Bearer ${MAXAPI_API_KEY}"
@@ -141,5 +207,16 @@ curl "https://api.maxapi.io/api/v1/task/${TASK_ID}" \
 | 模型 ID | 时长（秒） | 480p | 720p | 1080p |
 | --- | --- | --- | --- | --- |
 | `happywan` | 2–45 | $0.055 | $0.11 | $0.22 |
+| `happywan-prime` | 2–45 | $0.0748 | $0.154 | $0.308 |
 
-总费用按输出时长计算，并向上取整到整数积分。1 积分为 $0.01。例如，5 秒 720p 视频扣 55 积分，45 秒 1080p 视频扣 990 积分。
+总费用 = 单价 × 计费秒数，向上取整到整数积分。1 积分为 $0.01。例如，5 秒 720p 视频扣 55 积分，45 秒 1080p 视频扣 990 积分。
+
+计费秒数是输出时长，加上 `videoUrls` 里每个视频的时长：
+
+| 请求 | 计费秒数 |
+| --- | --- |
+| 没有 `videoUrls` | `duration` |
+| 带视频的 `reference-to-video` 或 `video-extend` | `duration` + 输入视频总时长 |
+| `video-edit` | 2 × 输入视频总时长 |
+
+例如，把一段 10 秒的视频在 720p 下延长 5 秒，按 15 秒计费，扣 165 积分。图片和音频不计费。
